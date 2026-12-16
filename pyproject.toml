@@ -87,6 +87,8 @@ dev = [
     # for the environment that serves models: there it would move numpy and filelock (see
     # tests/README.md).
     "bfcl-eval==2026.3.23",
+    # gbench-mcp's tests (tests/test_mcp_server.py) drive the server through the MCP SDK.
+    "mcp>=2,<3",
     # pyarrow 26.0+ requires NumPy >= 2.0 at C-extension import time without declaring numpy>=2.0
     # in its wheel metadata, while bfcl-eval==2026.3.23 pins numpy==1.26.4.
     "pyarrow<26",
@@ -245,10 +247,16 @@ web = [
     "starlette",
     "google-cloud-storage",
 ]
+# `gbench-mcp` (docs/mcp.md): a read-only MCP server (stdio) over the benchmark catalog and the
+# runs in a results directory. The SDK is imported only when the server starts.
+mcp = [
+    "mcp>=2,<3",
+]
 
 [project.scripts]
 gbench = "gbench.cli:main"
 gbench-web = "gbench.web.app:cli_main"
+gbench-mcp = "gbench.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
