@@ -1184,6 +1184,14 @@ raised, an unreachable endpoint): not a verdict on the model.
         ],
         help="List what gbench can run (%(choices)s) and exit",
     )
+    eval_group.add_argument(
+        "--json",
+        action="store_true",
+        help="With --list or --eval-provenance: print one JSON document instead of the "
+             "tables (for scripts and coding agents). --list evals --json gives each suite "
+             "its pillar, --evals groups, what it needs (tool-call parser, bubblewrap, a "
+             "Docker network per task, a Gemini key, logprobs), license and provenance.",
+    )
 
     # Configuration options
     config_group = parser.add_argument_group("Configuration")
@@ -1897,6 +1905,12 @@ def _handle_list(args) -> int:
     execute (or which suites would skip).
     """
     what = args.list_what
+    if getattr(args, "json", False) is True:
+        import json as _json
+        from .listing import catalog
+        plugin_paths = _plugin_paths(args) if what in ("plugins", "all") else None
+        print(_json.dumps(catalog(what, plugin_paths), indent=2))
+        return 0
     show = (lambda k: what in (k, "all"))
 
     if show("pillars") or show("evals"):
@@ -1999,15 +2013,7 @@ def _handle_list(args) -> int:
 
     if show("plugins"):
         from .runners.eval_suites.loader import discover_and_register_plugins, CUSTOM_PILLARS
-        paths = getattr(args, "eval_plugins_dir", None)
-        if not paths:
-            env_paths = os.environ.get("GBENCH_EVAL_PLUGINS_PATH", "").strip()
-            if env_paths:
-                paths = [p.strip() for p in env_paths.split(os.pathsep) if p.strip()]
-            elif Path("plugins").is_dir():
-                paths = ["plugins"]
-            elif Path("gbench/plugins").is_dir():
-                paths = ["gbench/plugins"]
+        paths = _plugin_paths(args)
         if not paths:
             print("\nPlugins (--list plugins): no plugin directory specified.\n  Pass --eval-plugins-dir <path> or set GBENCH_EVAL_PLUGINS_PATH to discover custom suites.")
         else:
@@ -2018,6 +2024,21 @@ def _handle_list(args) -> int:
 
     print()
     return 0
+
+
+def _plugin_paths(args) -> List[str]:
+    """Where `--list plugins` looks: --eval-plugins-dir, else GBENCH_EVAL_PLUGINS_PATH, else
+    ./plugins or ./gbench/plugins when present."""
+    paths = getattr(args, "eval_plugins_dir", None)
+    if paths:
+        return list(paths) if isinstance(paths, (list, tuple)) else [paths]
+    env_paths = os.environ.get("GBENCH_EVAL_PLUGINS_PATH", "").strip()
+    if env_paths:
+        return [p.strip() for p in env_paths.split(os.pathsep) if p.strip()]
+    for candidate in ("plugins", "gbench/plugins"):
+        if Path(candidate).is_dir():
+            return [candidate]
+    return []
 
 
 def provenance_pinned(entry: Dict[str, Any]) -> bool:
@@ -2333,7 +2354,15 @@ def main(argv: Optional[list[str]] = None):
     if getattr(args, "list_what", None):
         return _handle_list(args)
 
+    if getattr(args, "json", False) is True and not getattr(args, "eval_provenance", False):
+        parser.error("--json applies to --list and --eval-provenance")
+
     if getattr(args, "eval_provenance", False):
+        if getattr(args, "json", False) is True:
+            import json as _json
+            from .listing import provenance
+            print(_json.dumps(provenance(), indent=2))
+            return 0
         from .runners.eval_suites import SUITES
         from .runners.eval_suites.canonical_sync import canonical_sync_for
         rows = []
