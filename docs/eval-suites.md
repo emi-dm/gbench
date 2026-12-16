@@ -4,6 +4,8 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 [Back to the README](../README.md)
 
+`gbench --list evals` prints this catalog from the registry the run uses; `gbench --list evals --json` gives the same as one JSON document, with what each suite needs before it can run (tool-call parser, bubblewrap, a Docker network per task, a Gemini key, log-probabilities), its license and its guide, for scripts and coding agents.
+
 ## Tier 1: academic and custom evals (`--evals`)
 
 Runs 111 canonical Python benchmarks under `--evals all` (plus 32 named-only suites: 16 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, and 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; 143 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
