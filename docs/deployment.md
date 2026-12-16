@@ -45,5 +45,8 @@ spec:
     bucket: gs://gbench-results
 ```
 
+### MCP server (`gbench-mcp`)
+`gbench-mcp` ships with the `[mcp]` optional extra (`pip install -e ".[mcp]"`): a read-only MCP server that an MCP client starts over stdio on the same machine (`gbench-mcp --results-dir ./results`). It lists benchmarks and reads the runs in that results directory; it never starts a run. See [MCP server](mcp.md).
+
 ### Web dashboard and Cloud Run deployment
 `gbench-web` ships with the `[web]` optional extra (`pip install -e ".[web]"`) for local loopback use (`gbench-web --results-dir ./results`), and [deploy/Dockerfile](../deploy/Dockerfile) packages it for Cloud Run deployment using either built-in hosted token mode (`GBENCH_WEB_AUTH_TOKEN` + `GBENCH_WEB_ALLOWED_HOSTS`) or an external authentication plugin (`GBENCH_WEB_PLUGIN`). See [gBench Web UI](web-ui.md) and [Deploying on Cloud Run](cloud-run.md).
