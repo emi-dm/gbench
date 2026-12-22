@@ -21,8 +21,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from gbench.mcp_server.records import record_status
+from gbench.mcp_server.records import record_status, summarize_record
 from gbench.web.gcs_sync import GcsSyncManager, _is_failed_record
+from gbench.web.security import validate_run_id
 
 
 def _records(entry: Dict[str, Any]) -> List[Tuple[Dict[str, Any], bool]]:
@@ -44,6 +45,19 @@ def _suites(entry: Dict[str, Any], *, failed: bool) -> List[str]:
         if rec.get("eval_name") and rec_failed is failed
     }
     return sorted(names)
+
+
+def _summaries(
+    entry: Dict[str, Any], benchmark_type: Optional[str], name: Optional[str]
+) -> List[Dict[str, Any]]:
+    """The run's records in the common shape, those the filters keep."""
+    return [
+        summary
+        for rec, failed in _records(entry)
+        if benchmark_type in (None, rec.get("benchmark_type"))
+        and name in (None, rec.get("eval_name"))
+        for summary in summarize_record(rec, failed)
+    ]
 
 
 def _run_header(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -105,4 +119,32 @@ class Results:
             "results_dir": str(self.results_dir),
             "total": len(rows),
             "runs": rows[offset : offset + limit],
+        }
+
+    def _entry(self, run_id: str) -> Dict[str, Any]:
+        clean = validate_run_id(run_id)
+        for entry in self._entries():
+            if entry["run_id"] == clean:
+                return entry
+        raise ValueError(
+            f"no run {run_id!r} in {self.results_dir}; "
+            "list_runs gives the run ids"
+        )
+
+    def get_run_summary(
+        self,
+        run_id: str,
+        benchmark_type: Optional[str] = None,
+        name: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """One run's results, failures included, in the common shape."""
+        entry = self._entry(run_id)
+        meta = entry.get("metadata") or {}
+        gbench = meta.get("gbench") or {}
+        return {
+            **_run_header(entry),
+            "gbench_dirty": gbench.get("dirty"),
+            "preset": meta.get("preset"),
+            "eval_limit": meta.get("eval_limit"),
+            "records": _summaries(entry, benchmark_type, name),
         }

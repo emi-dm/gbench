@@ -123,3 +123,30 @@ def test_a_run_without_a_summary_says_so(tmp_path):
     (tmp_path / "05-04-100000" / "metadata.json").write_text("{}")
     [run] = Results(tmp_path).list_runs()["runs"]
     assert run["has_summary"] is False
+
+
+def test_a_run_summary_includes_its_failures(results):
+    out = results.get_run_summary("05-02-100000")
+    assert out["gbench_commit"] == "sha-1"
+    ok, failed = out["records"]
+    assert ok["metrics"][0]["value"] == 74.0
+    assert failed["failed"] is True
+    assert failed["config"]["eval_name"] == "bigcodebench"
+    assert failed["metrics"][0]["value"] is None
+    assert failed["reason"] == "[INFRA REQUIRED] no image"
+
+
+def test_a_run_summary_filters_by_suite_and_type(results):
+    def names(**filters):
+        out = results.get_run_summary("05-02-100000", **filters)
+        return [r["config"]["eval_name"] for r in out["records"]]
+
+    assert names(name="gsm8k") == ["gsm8k"]
+    assert names(benchmark_type="eval") == ["gsm8k", "bigcodebench"]
+    assert names(benchmark_type="serving") == []
+
+
+@pytest.mark.parametrize("run_id", ["06-01-000000", "../etc", "a/b", ""])
+def test_an_unknown_or_unsafe_run_id_is_an_error(results, run_id):
+    with pytest.raises(ValueError):
+        results.get_run_summary(run_id)
