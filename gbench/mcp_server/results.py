@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -58,6 +59,22 @@ def _summaries(
         and name in (None, rec.get("eval_name"))
         for summary in summarize_record(rec, failed)
     ]
+
+
+def _side_by_side(
+    entries: List[Dict[str, Any]],
+    benchmark_type: Optional[str],
+    name: Optional[str],
+) -> List[Dict[str, Any]]:
+    """One row per configuration, with a cell for each result under it."""
+    rows: Dict[str, Dict[str, Any]] = {}
+    for entry in entries:
+        for summary in _summaries(entry, benchmark_type, name):
+            config = summary.pop("config")
+            key = json.dumps(config, sort_keys=True)
+            row = rows.setdefault(key, {"config": config, "cells": []})
+            row["cells"].append({"run_id": entry["run_id"], **summary})
+    return list(rows.values())
 
 
 def _run_header(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -147,4 +164,35 @@ class Results:
             "preset": meta.get("preset"),
             "eval_limit": meta.get("eval_limit"),
             "records": _summaries(entry, benchmark_type, name),
+        }
+
+    def compare_runs(
+        self,
+        run_ids: List[str],
+        benchmark_type: Optional[str] = None,
+        name: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """gbench-web's comparison of the runs, and their results by row.
+
+        The filters narrow the rows only: comparable and the divergences
+        always judge the whole runs.
+        """
+        if len(set(run_ids)) < 2 or len(set(run_ids)) < len(run_ids):
+            raise ValueError("compare_runs needs two or more different runs")
+        entries = [self._entry(run_id) for run_id in run_ids]
+        verdict = self._index.compare_runs(run_ids)
+        return {
+            "run_ids": run_ids,
+            "comparable": verdict["comparable"],
+            "divergences": verdict["divergences"],
+            "scaffold_ids": verdict["scaffold_ids"],
+            "scaffold_diffs": [
+                {
+                    "pillar": diff["pillar"],
+                    "scaffold_ids": diff["scaffold_ids"],
+                    "changed_fields": sorted(diff["fields"]),
+                }
+                for diff in verdict["scaffold_diffs"]
+            ],
+            "rows": _side_by_side(entries, benchmark_type, name),
         }

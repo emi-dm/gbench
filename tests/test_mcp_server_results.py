@@ -150,3 +150,69 @@ def test_a_run_summary_filters_by_suite_and_type(results):
 def test_an_unknown_or_unsafe_run_id_is_an_error(results, run_id):
     with pytest.raises(ValueError):
         results.get_run_summary(run_id)
+
+
+def _serving(batch: int, rate: float) -> Dict[str, Any]:
+    return {
+        "benchmark_type": "serving",
+        "model_name": "org/model-a",
+        "format": "hf",
+        "batch_size": batch,
+        "output_throughput": rate,
+        "scaffold_id": "sc_1",
+    }
+
+
+def test_two_models_under_one_scaffold_share_a_row(tmp_path):
+    _write_run(tmp_path, "a", [_eval("gsm8k", 71.0)])
+    _write_run(tmp_path, "b", [_eval("gsm8k", 74.0, model_name="org/b")])
+    out = Results(tmp_path).compare_runs(["a", "b"])
+    assert out["comparable"] is True, out["divergences"]
+    [row] = out["rows"]
+    assert [
+        (c["run_id"], c["subject"]["model"], c["metrics"][0]["value"])
+        for c in row["cells"]
+    ] == [("a", "org/model-a", 71.0), ("b", "org/b", 74.0)]
+
+
+def test_every_batch_size_and_format_keeps_its_result(tmp_path):
+    for run_id, rate in (("a", 100.0), ("b", 110.0)):
+        gguf = _eval("gsm8k", 60.0, format="gguf")
+        records = [_serving(b, rate * b) for b in (1, 8, 32)]
+        _write_run(tmp_path, run_id, [*records, _eval("gsm8k", 71.0), gguf])
+    rows = Results(tmp_path).compare_runs(["a", "b"])["rows"]
+    assert [r["config"].get("batch_size") for r in rows] == [
+        "1",
+        "8",
+        "32",
+        None,
+    ]
+    assert [c["subject"]["format"] for c in rows[3]["cells"]] == [
+        "hf",
+        "gguf",
+        "hf",
+        "gguf",
+    ]
+
+
+def test_another_scaffold_is_not_comparable(tmp_path):
+    _write_run(tmp_path, "a", [_eval("gsm8k", 71.0)])
+    _write_run(tmp_path, "b", [_eval("gsm8k", 74.0, scaffold_id="sc_2")])
+    out = Results(tmp_path).compare_runs(["a", "b"])
+    assert out["comparable"] is False
+    assert "scaffold_id" in out["divergences"]
+
+
+def test_the_filters_do_not_change_the_verdict(results):
+    runs = ["05-01-100000", "05-02-100000"]
+    out = results.compare_runs(runs, name="gsm8k")
+    assert len(out["rows"]) == 1
+    assert out["comparable"] is False, "bigcodebench failed in one run"
+
+
+@pytest.mark.parametrize(
+    "run_ids", [[], ["05-01-100000"], ["05-01-100000"] * 2]
+)
+def test_a_comparison_needs_two_different_runs(results, run_ids):
+    with pytest.raises(ValueError, match="two or more different"):
+        results.compare_runs(run_ids)
