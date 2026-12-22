@@ -29,11 +29,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _requires(name: str) -> list[str]:
-    [row] = [
-        b
-        for b in list_benchmarks(query=name)["benchmarks"]
-        if b["name"] == name
-    ]
+    [row] = list_benchmarks(names=[name])["benchmarks"]
     return row["requires"]
 
 
@@ -91,3 +87,18 @@ def test_every_guide_exists():
     for suite in catalog._catalog()["suites"]:
         guide = catalog._describe(suite)["guide"].rsplit("/", 1)[1]
         assert (REPO / "docs" / "evals" / guide).is_file(), guide
+
+
+def test_a_renamed_suite_is_found_by_its_old_name():
+    [row] = list_benchmarks(names=["bfcl_v3_live"])["benchmarks"]
+    assert row["name"] == "bfcl_live"
+
+
+def test_an_unknown_name_suggests_the_closest():
+    with pytest.raises(ValueError, match="gsm8k"):
+        list_benchmarks(names=["gsm8"])
+
+
+def test_detail_describes_every_suite():
+    out = list_benchmarks(detail=True)
+    assert len(out["benchmarks"]) == out["total"] > 100

@@ -20,9 +20,11 @@ Only the built-in registry is read: no plugin is discovered or loaded.
 
 from __future__ import annotations
 
+import difflib
 import functools
 from typing import Any, Dict, List, Optional
 
+from gbench.runners.eval_suites import RENAMED_SUITES
 from gbench.smoke import GEMINI_SUITES, LOGPROB_SUITES
 from gbench.web.cli_contract import discover_catalog
 
@@ -95,17 +97,37 @@ def _in_pillar(pillar: str) -> List[Dict[str, Any]]:
     return [s for s in cat["suites"] if want in _norm(s["pillar"])]
 
 
+def _check_names(names: List[str]) -> List[str]:
+    """The registered names, or an error with the closest ones."""
+    known = [s["name"] for s in _catalog()["suites"]]
+    names = [RENAMED_SUITES.get(n, n) for n in names]
+    for name in names:
+        if name not in known:
+            close = ", ".join(difflib.get_close_matches(name, known)) or "none"
+            raise ValueError(f"no suite {name!r}; similar names: {close}")
+    return names
+
+
 def list_benchmarks(
-    pillar: Optional[str] = None, query: Optional[str] = None
+    pillar: Optional[str] = None,
+    query: Optional[str] = None,
+    names: Optional[List[str]] = None,
+    detail: bool = False,
 ) -> Dict[str, Any]:
-    """The suites that match every filter given, or an index of them all."""
+    """The suites that match every filter given, or an index of them all.
+
+    detail: describe the suites even when no filter is given.
+    """
     cat = _catalog()
-    if pillar is None and query is None:
+    if pillar is None and query is None and names is None and not detail:
         return {
             "total": len(cat["suites"]),
             "pillars": {p["label"]: p["suites"] for p in cat["pillars"]},
         }
     suites = cat["suites"] if pillar is None else _in_pillar(pillar)
+    if names is not None:
+        wanted = _check_names(names)
+        suites = [s for s in suites if s["name"] in wanted]
     if query is not None:
         text = query.strip().lower()
         suites = [
