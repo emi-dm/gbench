@@ -22,7 +22,7 @@ the record does not have is left out.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 #: The field and unit of the one score of a pillar that judges the model.
 _SCORES = {
@@ -30,6 +30,62 @@ _SCORES = {
     "golden": ("accuracy_percent", "percent"),
     "quality": ("pass_rate", "percent"),
 }
+
+#: One performance metric: the fields that may hold it (the first with a number
+#: is the one reported, as gbench-web picks it), its unit, higher is better.
+_Perf = Tuple[Tuple[str, ...], str, bool]
+
+_REQUESTS: _Perf = (
+    ("request_throughput_mean", "request_throughput"),
+    "req/s",
+    True,
+)
+_SERVING: Tuple[_Perf, ...] = (
+    (
+        (
+            "output_throughput_mean",
+            "output_throughput",
+            "output_token_throughput",
+        ),
+        "tok/s",
+        True,
+    ),
+    _REQUESTS,
+    (("median_ttft_ms", "median_ttft_ms_mean", "mean_ttft_ms"), "ms", False),
+    (("p99_ttft_ms", "p99_ttft_ms_mean"), "ms", False),
+    (("median_tpot_ms", "median_tpot_ms_mean", "mean_tpot_ms"), "ms", False),
+)
+_THROUGHPUT: Tuple[_Perf, ...] = (
+    (
+        ("output_tokens_per_second_mean", "output_tokens_per_second"),
+        "tok/s",
+        True,
+    ),
+    (
+        ("total_tokens_per_second_mean", "total_tokens_per_second"),
+        "tok/s",
+        True,
+    ),
+    _REQUESTS,
+)
+_STRESS: Tuple[_Perf, ...] = (
+    (("max_sustainable_qps",), "req/s", True),
+    (("p99_ttft_ms",), "ms", False),
+    (("p99_tpot_ms",), "ms", False),
+    (("slo_attainment",), "fraction", True),
+)
+_PERFORMANCE = {
+    "serving": _SERVING,
+    "serving_multimodal": _SERVING,
+    "throughput": _THROUGHPUT,
+    "throughput_multimodal": _THROUGHPUT,
+    "stress_test": _STRESS,
+    "stress_test_multimodal": _STRESS,
+}
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def _withheld_reason(rec: Dict[str, Any], field: str) -> str:
@@ -52,8 +108,27 @@ def _score_metrics(rec: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [out]
 
 
+def _perf_metrics(
+    rec: Dict[str, Any], specs: Tuple[_Perf, ...]
+) -> List[Dict[str, Any]]:
+    out = []
+    for fields, unit, higher in specs:
+        name = next((f for f in fields if _is_number(rec.get(f))), None)
+        if name is not None:
+            out.append(
+                {
+                    "name": name,
+                    "value": rec[name],
+                    "unit": unit,
+                    "higher_is_better": higher,
+                }
+            )
+    return out
+
+
 def record_metrics(rec: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The record's headline metrics, the primary one first."""
-    if rec.get("benchmark_type") in _SCORES:
+    btype = str(rec.get("benchmark_type") or "")
+    if btype in _SCORES:
         return _score_metrics(rec)
-    return []
+    return _perf_metrics(rec, _PERFORMANCE.get(btype, ()))

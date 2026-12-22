@@ -67,3 +67,55 @@ def test_the_golden_score_is_its_accuracy_percent():
         {"benchmark_type": "golden", "accuracy_percent": 90.9}
     )
     assert (metric["name"], metric["value"]) == ("accuracy_percent", 90.9)
+
+
+def _named(rec):
+    return {m["name"]: m["value"] for m in record_metrics(rec)}
+
+
+def test_serving_reports_throughput_and_latency():
+    rec = {
+        "benchmark_type": "serving",
+        "output_throughput_mean": 700.0,
+        "output_throughput": 699.0,
+        "request_throughput": 5.5,
+        "median_ttft_ms": 12.0,
+        "median_tpot_ms": 4.0,
+    }
+    assert _named(rec) == {
+        "output_throughput_mean": 700.0,
+        "request_throughput": 5.5,
+        "median_ttft_ms": 12.0,
+        "median_tpot_ms": 4.0,
+    }
+    better = {m["name"]: m["higher_is_better"] for m in record_metrics(rec)}
+    assert better["request_throughput"] is True
+    assert better["median_ttft_ms"] is False
+
+
+def test_throughput_reports_output_and_total_tokens():
+    rec = {
+        "benchmark_type": "throughput_multimodal",
+        "output_tokens_per_second": 2000.0,
+        "total_tokens_per_second": 9000.0,
+    }
+    assert _named(rec) == {
+        "output_tokens_per_second": 2000.0,
+        "total_tokens_per_second": 9000.0,
+    }
+
+
+def test_stress_leads_with_the_sustainable_rate():
+    rec = {
+        "benchmark_type": "stress_test",
+        "max_sustainable_qps": 8.0,
+        "p99_ttft_ms": 900.0,
+        "slo_attainment": 0.99,
+    }
+    assert record_metrics(rec)[0]["name"] == "max_sustainable_qps"
+    assert _named(rec)["slo_attainment"] == 0.99
+
+
+def test_a_performance_metric_without_a_number_is_left_out():
+    rec = {"benchmark_type": "serving", "median_ttft_ms": None}
+    assert record_metrics(rec) == []
