@@ -116,6 +116,28 @@ def test_stress_leads_with_the_sustainable_rate():
     assert _named(rec)["slo_attainment"] == 0.99
 
 
+def test_a_stress_rate_says_whether_it_is_certified():
+    rec = {"benchmark_type": "stress_test", "max_sustainable_qps": 8.0}
+    assert record_metrics(rec)[0]["certified"] is False
+    rec["max_sustainable_qps_certified"] = True
+    assert record_metrics(rec)[0]["certified"] is True
+
+
+def test_a_stress_test_without_a_rate_says_why():
+    rec = {
+        "benchmark_type": "stress_test",
+        "max_sustainable_qps": None,
+        "no_rate_reason": "request failures",
+    }
+    assert record_metrics(rec)[0]["withheld_reason"] == "request failures"
+    rec = {
+        "benchmark_type": "stress_test",
+        "max_sustainable_qps": None,
+        "below_measurable_floor": 0.25,
+    }
+    assert "0.25 req/s" in record_metrics(rec)[0]["withheld_reason"]
+
+
 def test_a_performance_metric_without_a_number_is_left_out():
     rec = {"benchmark_type": "serving", "median_ttft_ms": None}
     assert record_metrics(rec) == []

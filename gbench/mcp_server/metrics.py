@@ -69,7 +69,6 @@ _THROUGHPUT: Tuple[_Perf, ...] = (
     _REQUESTS,
 )
 _STRESS: Tuple[_Perf, ...] = (
-    (("max_sustainable_qps",), "req/s", True),
     (("p99_ttft_ms",), "ms", False),
     (("p99_tpot_ms",), "ms", False),
     (("slo_attainment",), "fraction", True),
@@ -126,9 +125,32 @@ def _perf_metrics(
     return out
 
 
+def _stress_rate(rec: Dict[str, Any]) -> Dict[str, Any]:
+    """The highest rate the server sustained, and whether it is certified."""
+    out = {
+        "name": "max_sustainable_qps",
+        "value": rec.get("max_sustainable_qps"),
+        "unit": "req/s",
+        "higher_is_better": True,
+        "certified": rec.get("max_sustainable_qps_certified") is True,
+    }
+    if out["value"] is None:
+        floor = rec.get("below_measurable_floor")
+        out["withheld_reason"] = (
+            f"below the measurable floor ({floor} req/s)"
+            if floor
+            else rec.get("no_rate_reason")
+            or _withheld_reason(rec, "max_sustainable_qps")
+        )
+    return out
+
+
 def record_metrics(rec: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The record's headline metrics, the primary one first."""
     btype = str(rec.get("benchmark_type") or "")
     if btype in _SCORES:
         return _score_metrics(rec)
-    return _perf_metrics(rec, _PERFORMANCE.get(btype, ()))
+    metrics = _perf_metrics(rec, _PERFORMANCE.get(btype, ()))
+    if btype in ("stress_test", "stress_test_multimodal"):
+        return [_stress_rate(rec), *metrics]
+    return metrics
