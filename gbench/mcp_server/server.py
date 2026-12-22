@@ -34,8 +34,9 @@ INSTRUCTIONS = """\
 Read-only access to gBench: its benchmark catalog, and the results of the runs
 in one local directory. Nothing here starts a run.
 
-- Report a score with its run_id and scaffold_id, and read higher_is_better:
-  for some metrics lower is better.
+- Report a score with its run_id and scaffold_id (in its provenance, else in
+  the run's conditions), and read higher_is_better: for some metrics lower is
+  better.
 - A metric whose value is null was withheld; withheld_reason says why. It is
   never a score of 0, and a record with failed true is a harness problem, not
   a verdict on the model.

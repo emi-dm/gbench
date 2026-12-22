@@ -136,6 +136,28 @@ def test_a_run_summary_includes_its_failures(results):
     assert failed["reason"] == "[INFRA REQUIRED] no image"
 
 
+def test_a_run_summary_gives_the_ids_its_conditions_hold(tmp_path):
+    condition = {
+        "pillar": "serving",
+        "model": "org/model-a",
+        "format": "hf",
+        "scaffold": {"scaffold_id": "sc_9", "pinned": {"load": "big"}},
+        "subject": {"subject_id": "sb_9", "covers": []},
+    }
+    record = {"benchmark_type": "serving", "batch_size": 1}
+    _write_run(tmp_path, "a", [record], conditions=[condition])
+    out = Results(tmp_path).get_run_summary("a")
+    assert out["conditions"] == [
+        {
+            "pillar": "serving",
+            "model": "org/model-a",
+            "format": "hf",
+            "scaffold_id": "sc_9",
+            "subject_id": "sb_9",
+        }
+    ]
+
+
 def test_a_run_summary_filters_by_suite_and_type(results):
     def names(**filters):
         out = results.get_run_summary("05-02-100000", **filters)

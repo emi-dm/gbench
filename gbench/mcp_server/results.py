@@ -77,6 +77,25 @@ def _side_by_side(
     return list(rows.values())
 
 
+def _conditions(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The run's planned conditions: who was measured under which scaffold.
+
+    Only here do Golden Set and serving results have their ids: gBench stamps
+    scaffold_id and subject_id on the records of some pillars, not of all.
+    """
+    return [
+        {
+            "pillar": cond.get("pillar"),
+            "model": cond.get("model"),
+            "format": cond.get("format"),
+            "scaffold_id": (cond.get("scaffold") or {}).get("scaffold_id"),
+            "subject_id": (cond.get("subject") or {}).get("subject_id"),
+        }
+        for cond in meta.get("conditions") or []
+        if isinstance(cond, dict)
+    ]
+
+
 def _run_header(entry: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "run_id": entry["run_id"],
@@ -163,6 +182,7 @@ class Results:
             "gbench_dirty": gbench.get("dirty"),
             "preset": meta.get("preset"),
             "eval_limit": meta.get("eval_limit"),
+            "conditions": _conditions(meta),
             "records": _summaries(entry, benchmark_type, name),
         }
 
