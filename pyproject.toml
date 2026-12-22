@@ -259,6 +259,7 @@ mcp = [
 [project.scripts]
 gbench = "gbench.cli:main"
 gbench-web = "gbench.web.app:cli_main"
+gbench-mcp = "gbench.mcp_server.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
