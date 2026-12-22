@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from gbench.mcp_server.metrics import record_metrics
+from gbench.mcp_server.metrics import record_metrics, specdec_metrics
 
 
 def test_an_eval_score_defaults_to_higher_is_better():
@@ -141,3 +141,20 @@ def test_a_stress_test_without_a_rate_says_why():
 def test_a_performance_metric_without_a_number_is_left_out():
     rec = {"benchmark_type": "serving", "median_ttft_ms": None}
     assert record_metrics(rec) == []
+
+
+def test_a_specdec_entry_leads_with_its_speedup():
+    entry = {
+        "overall": {"output_tok_s": 88.0, "tpot_p50_ms": 11.0},
+        "speedup": {"output_tok_s_speedup": 1.7, "ttft_p50_ratio": 1.0},
+    }
+    assert [(m["name"], m["value"]) for m in specdec_metrics(entry)] == [
+        ("output_tok_s_speedup", 1.7),
+        ("output_tok_s", 88.0),
+        ("tpot_p50_ms", 11.0),
+    ]
+
+
+def test_a_specdec_entry_without_a_baseline_has_no_speedup():
+    entry = {"overall": {"output_tok_s": 88.0}, "speedup": None}
+    assert [m["name"] for m in specdec_metrics(entry)] == ["output_tok_s"]

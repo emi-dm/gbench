@@ -73,6 +73,14 @@ _STRESS: Tuple[_Perf, ...] = (
     (("p99_tpot_ms",), "ms", False),
     (("slo_attainment",), "fraction", True),
 )
+#: A SpecDec sweep entry's `overall` and, against its baseline, `speedup`.
+_SPECDEC: Tuple[_Perf, ...] = (
+    (("output_tok_s_speedup",), "ratio", True),
+    (("tpot_p50_speedup",), "ratio", True),
+    (("output_tok_s",), "tok/s", True),
+    (("tpot_p50_ms",), "ms", False),
+    (("ttft_p50_ms",), "ms", False),
+)
 _PERFORMANCE = {
     "serving": _SERVING,
     "serving_multimodal": _SERVING,
@@ -143,6 +151,12 @@ def _stress_rate(rec: Dict[str, Any]) -> Dict[str, Any]:
             or _withheld_reason(rec, "max_sustainable_qps")
         )
     return out
+
+
+def specdec_metrics(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The metrics of one entry of a SpecDec record's `runs`."""
+    fields = {**(entry.get("overall") or {}), **(entry.get("speedup") or {})}
+    return _perf_metrics(fields, _SPECDEC)
 
 
 def record_metrics(rec: Dict[str, Any]) -> List[Dict[str, Any]]:
