@@ -50,7 +50,7 @@ absolute path that `which gbench-mcp` prints. `python -m gbench.mcp_server` is t
 | :--- | :--- | :--- |
 | `list_benchmarks` | `pillar`, `query`, `names`, `detail` | Without arguments, the suite names by pillar. With a filter or `detail`, each suite with its categories, `--evals` groups, `requires`, license tier and guide. |
 | `list_runs` | `model`, `suite`, `limit` (1 to 100, default 20), `offset` | The runs, newest first: models, suites with a result, failed suites, records by status, gBench commit. |
-| `get_run_summary` | `run_id`, `benchmark_type`, `name` | One run's records, failures included. |
+| `get_run_summary` | `run_id`, `benchmark_type`, `name` | One run's records, failures included, and its `conditions`: the `scaffold_id` and `subject_id` of each pillar, model and format. |
 | `compare_runs` | `run_ids` (2 to 10), `benchmark_type`, `name` | `comparable` and `divergences` as `gbench-web` decides them, and `rows`: one per configuration, with a cell for each result. |
 
 `requires` lists what gBench's registries declare: `docker_image`, `docker_network_per_task`,
@@ -67,7 +67,7 @@ Every pillar's records have the same shape:
 | `subject` | The model, its format and `subject_id`. |
 | `status`, `failed`, `reason` | gBench's status. `failed` marks a harness problem, not a verdict on the model. |
 | `metrics` | The headline metrics, the primary one first, under gBench's own field names, with `unit` and `higher_is_better`. |
-| `provenance` | `scaffold_id`, `leaderboard_comparable` and its reason, `repeatability_valid`, `eval_limit` and `served_model_id`, when the record has them. |
+| `provenance` | `scaffold_id`, `leaderboard_comparable` and its reason, `repeatability_valid`, `eval_limit` and `served_model_id`, when the record has them (Golden Set and serving records have no `scaffold_id`: read the run's `conditions`). |
 
 A metric whose `value` is `null` was withheld and has a `withheld_reason`; it is never a score
 of 0. See [Results](results.md) for the fields and [Scaffold versioning](scaffold-versioning.md)
