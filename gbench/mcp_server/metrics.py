@@ -142,6 +142,11 @@ def _stress_rate(rec: Dict[str, Any]) -> Dict[str, Any]:
         "higher_is_better": True,
         "certified": rec.get("max_sustainable_qps_certified") is True,
     }
+    if rec.get("preflight_no_stream"):
+        # The record holds 0.0 here, but no rate was measured.
+        out["value"] = None
+        out["withheld_reason"] = "the endpoint streamed no output tokens"
+        return out
     if out["value"] is None:
         floor = rec.get("below_measurable_floor")
         out["withheld_reason"] = (

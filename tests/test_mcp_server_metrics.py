@@ -138,6 +138,17 @@ def test_a_stress_test_without_a_rate_says_why():
     assert "0.25 req/s" in record_metrics(rec)[0]["withheld_reason"]
 
 
+def test_an_endpoint_that_streams_nothing_has_no_rate():
+    rec = {
+        "benchmark_type": "stress_test",
+        "max_sustainable_qps": 0.0,
+        "preflight_no_stream": True,
+    }
+    [metric] = record_metrics(rec)
+    assert metric["value"] is None
+    assert "no output tokens" in metric["withheld_reason"]
+
+
 def test_a_performance_metric_without_a_number_is_left_out():
     rec = {"benchmark_type": "serving", "median_ttft_ms": None}
     assert record_metrics(rec) == []
