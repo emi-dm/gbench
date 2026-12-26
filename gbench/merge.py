@@ -142,12 +142,17 @@ def load_shard_results(dirs: List[Path]) -> List[Tuple[Dict[str, Any], Dict[str,
             if not isinstance(result, dict) or result.get("benchmark_type", "eval") != "eval":
                 continue
             meta_path = path.parent / "metadata.json"
-            metadata = {}
-            if meta_path.is_file():
-                try:
-                    metadata = json.loads(meta_path.read_text(encoding="utf-8"))
-                except Exception:                                            # noqa: BLE001
-                    metadata = {}
+            try:
+                metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                # Standalone results can have no run metadata.
+                metadata = {}
+            except (OSError, ValueError) as e:
+                raise MergeError(
+                    f"{meta_path} is not readable JSON ({e})"
+                ) from e
+            if not isinstance(metadata, dict):
+                raise MergeError(f"{meta_path} must contain a JSON object")
             found.append((result, metadata, path))
     return found
 

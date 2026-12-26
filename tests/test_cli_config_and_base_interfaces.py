@@ -1175,6 +1175,35 @@ def test_nodes_can_have_their_own_endpoint_but_not_their_own_settings(tmp_path):
         merge_runs(nodes(tmp_path / "b", num_gpus=2), tmp_path / "out2")
 
 
+@pytest.mark.parametrize(
+    "payload", [b'{"conditions":', b"\xff", b"null", b"[1]"]
+)
+def test_merge_refuses_invalid_run_metadata(tmp_path, payload):
+    from gbench.merge import MergeError, merge_runs
+
+    first = _write_shard(tmp_path, 1, 2, _traces(0, 2, {0}))
+    second = _write_shard(tmp_path, 2, 2, _traces(2, 2, {2}), scaffold="p2")
+    # Losing both records would make two different scaffolds look identical.
+    paths = [next(d.rglob("metadata.json")) for d in (first, second)]
+    for path in paths:
+        path.write_bytes(payload)
+    with pytest.raises(MergeError) as exc:
+        merge_runs([first, second], tmp_path / "out")
+    assert str(paths[0]) in str(exc.value)
+    assert not (tmp_path / "out").exists()
+
+
+def test_merge_still_accepts_shards_without_run_metadata(tmp_path):
+    from gbench.merge import merge_runs
+
+    first = _write_shard(tmp_path, 1, 2, _traces(0, 2, {0}))
+    second = _write_shard(tmp_path, 2, 2, _traces(2, 2, {2}))
+    for d in (first, second):
+        next(d.rglob("metadata.json")).unlink()
+    written = merge_runs([first, second], tmp_path / "out")
+    assert json.loads(written[0].read_text())["merged_shards"] == 2
+
+
 def test_incomplete_or_inconsistent_shards_are_refused(tmp_path):
     from gbench.merge import MergeError, merge_runs
     d1 = _write_shard(tmp_path / "a", 1, 2, _traces(0, 2, {0}))
