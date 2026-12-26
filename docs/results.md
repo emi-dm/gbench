@@ -140,8 +140,10 @@ difference B-A with a 95% interval, the questions B wins, loses and ties, a p-va
   part of the scaffold); different questions; a single shard; a failed or smoke result; a suite
   whose headline is lower-is-better (word error rate, bits per byte); a suite that saves no traces
   or no `sample_key` in them (for example `gaia2`, `tau2`, `tau3`, `mcp_bench`, `toolbench`,
-  `wildclawbench`). Merged shards record no single `scaffold_id`, so a merged run is not
-  comparable yet.
+  `wildclawbench`).
+- **Merged runs.** When `--merge` saves a separate `scaffold_id` for each shard, both runs must
+  record the same number of shards and matching ids for every shard from `1/N` to `N/N`.
+  An endpoint change that gives a shard a different id prevents comparison in this case.
 
 `no clear difference` does not show that two runs are equal; the interval says how large a
 difference the data still allow.

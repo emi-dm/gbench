@@ -320,6 +320,27 @@ def test_a_graded_headline_uses_its_trace_field(run):
     assert "not this suite's saved headline (75.0 and 61.0)" in " ".join(row["notes"])
 
 
+def test_compare_merged_runs_requires_matching_scaffolds(run, tmp_path, monkeypatch):
+    from gbench.merge import merge_runs
+
+    def merged(name):
+        shards = []
+        for i in (1, 2):
+            monkeypatch.setenv("GBENCH_SHARD", f"{i}/2")
+            shards.append(run(name).rename(tmp_path / f"{name}-{i}"))
+        out = tmp_path / f"merged-{name}"
+        merge_runs(shards, out)
+        return out
+
+    a, b = merged("a"), merged("b")
+    assert _only(compare_runs(a, b))["comparable"]
+    _edit(b, lambda r: r["merge_unreconciled_fields"]["scaffold_id"].update({"1/2": "other"}))
+    assert "different scaffold ids" in _only(compare_runs(a, b))["reason"]
+    for directory in (a, b):
+        _edit(directory, lambda r: r["merge_unreconciled_fields"]["scaffold_id"].pop("1/2"))
+    assert "no scaffold_id" in _only(compare_runs(a, b))["reason"]
+
+
 def test_the_endpoint_address_is_not_a_condition(run):
     a, b = run("a"), run("b", port=9000)
     ids = [json.loads(next(d.glob("eval_*.json")).read_text())["scaffold_id"] for d in (a, b)]

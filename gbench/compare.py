@@ -254,6 +254,24 @@ def _result_problem(result: Result) -> Optional[str]:
     return None
 
 
+def _merged_scaffold_ids(result: Result) -> Optional[Dict[str, str]]:
+    """Sharding changes the scaffold id, so --merge keeps one id per shard."""
+    if "scaffold_id" in result:
+        return None
+    n = result.get("merged_shards")
+    fields = result.get("merge_unreconciled_fields")
+    if not isinstance(n, int) or n < 2 or not isinstance(fields, dict):
+        return None
+    ids = fields.get("scaffold_id")
+    if not isinstance(ids, dict) or len(ids) != n:
+        return None
+    for i in range(1, n + 1):
+        sid = ids.get(f"{i}/{n}")
+        if not isinstance(sid, str) or not sid.strip():
+            return None
+    return ids
+
+
 def _condition_problems(a: Entry, b: Entry) -> List[str]:
     """The conditions in which the two results differ (empty: comparable). As
     in the web run comparison, the served model id is not one of them."""
@@ -270,7 +288,11 @@ def _condition_problems(a: Entry, b: Entry) -> List[str]:
         problems.append("different canonical_sync (the suite's code or data)")
     ids = [e[0].get("scaffold_id") for e in (a, b)]
     if not all(ids):
-        problems.append("a result records no scaffold_id")
+        shards = [_merged_scaffold_ids(e[0]) for e in (a, b)]
+        if not all(shards):
+            problems.append("a result records no scaffold_id")
+        elif shards[0] != shards[1]:
+            problems.append("different scaffold ids across shards")
     elif ids[0] != ids[1]:
         pinned = [_pinned(e) for e in (a, b)]
         fields = (
